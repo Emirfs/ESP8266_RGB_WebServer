@@ -21,7 +21,7 @@ const char* ssid     = WIFI_SSID;
 const char* password = WIFI_PASSWORD;
 
 // --- Hardware pin ---
-const int LED_PIN = 5; // GPIO14 (or use LED_BUILTIN)
+const int LED_PIN = 14; // D5 = GPIO14 (or use LED_BUILTIN)
 
 // LED state (0-1023 PWM brightness)
 int brightness = 0; // 0 = off, 1023 = full brightness
