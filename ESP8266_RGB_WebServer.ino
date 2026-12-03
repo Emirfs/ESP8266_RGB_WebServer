@@ -1,41 +1,43 @@
 /*
  * ====================================================================
- * ESP8266 Web Server - Tekli (Düz) LED Kontrol Projesi
+ * ESP8266 Web Server - Single (plain) LED control
  * ====================================================================
  * 
- * Devre Bağlantısı:
- *   - LED Uzun Bacağı (+) -> D5 (GPIO14)  [220Ω veya 330Ω Direnç ile]
- *   - LED Kısa Bacağı (-)  -> GND
+ * Wiring:
+ *   - LED long leg (+)  -> D5 (GPIO14)  [through a 220 Ω or 330 Ω resistor]
+ *   - LED short leg (-) -> GND
  * 
- * Not: Harici LED yoksa kart üzerindeki dahili LED'i de (LED_BUILTIN / D4)
- *      test için kullanabilirsiniz.
+ * Note: without an external LED you can test with the on-board LED
+ *       (LED_BUILTIN / D4).
  */
 
 #include <ESP8266WiFi.h>
 #include <ESP8266WebServer.h>
 
-// --- Wi-Fi Ayarları ---
-const char* ssid     = "EV_WIFI_ADI";     // Evdeki Wi-Fi Adınız
-const char* password = "EV_WIFI_SIFRESI"; // Evdeki Wi-Fi Şifreniz
+// --- Wi-Fi settings: replace with your own network ---
+#define WIFI_SSID     "YOUR_WIFI_SSID"
+#define WIFI_PASSWORD "YOUR_WIFI_PASSWORD"
+const char* ssid     = WIFI_SSID;
+const char* password = WIFI_PASSWORD;
 
-// --- Donanım Pin Ayarı ---
-const int LED_PIN = 5; // GPIO14 (İsterseniz LED_BUILTIN yapabilirsiniz)
+// --- Hardware pin ---
+const int LED_PIN = 5; // GPIO14 (or use LED_BUILTIN)
 
-// LED Durumu (0-1023 PWM Parlaklık)
-int brightness = 0; // 0 = Kapalı, 1023 = Maksimum Açık
+// LED state (0-1023 PWM brightness)
+int brightness = 0; // 0 = off, 1023 = full brightness
 
-// HTTP Sunucu (Port 80)
+// HTTP server (port 80)
 ESP8266WebServer server(80);
 
-// Ana Web Sayfası
+// Main web page
 void handleRoot() {
   String html = R"rawliteral(
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ESP8266 Düz LED Kontrolü</title>
+  <title>ESP8266 LED Control</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     body { background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
@@ -58,20 +60,20 @@ void handleRoot() {
 <body>
   <div class="card">
     <div class="icon" id="ledIcon">💡</div>
-    <h1>ESP8266 LED Kontrol</h1>
-    <p class="subtitle">Akıllı Ev Projesi</p>
+    <h1>ESP8266 LED Control</h1>
+    <p class="subtitle">Smart Home Project</p>
     
     <div class="btn-group">
-      <button class="btn btn-on" onclick="setLED(1023)">AÇ</button>
-      <button class="btn btn-off" onclick="setLED(0)">KAPAT</button>
+      <button class="btn btn-on" onclick="setLED(1023)">ON</button>
+      <button class="btn btn-off" onclick="setLED(0)">OFF</button>
     </div>
 
     <div class="slider-container">
-      <label for="dimmer">Parlaklık Ayarı (%<span id="sliderVal">0</span>)</label>
+      <label for="dimmer">Brightness (<span id="sliderVal">0</span>%)</label>
       <input type="range" id="dimmer" min="0" max="100" value="0" oninput="updateSlider(this.value)" onchange="sendPWM(this.value)">
     </div>
     
-    <div class="status" id="statusText">Bağlantı Hazır</div>
+    <div class="status" id="statusText">Ready</div>
   </div>
 
   <script>
@@ -95,12 +97,12 @@ void handleRoot() {
       fetch('/setPWM?val=' + val)
         .then(res => {
           if(res.ok) {
-            document.getElementById('statusText').innerText = val > 0 ? `LED Açık (PWM: ${val})` : 'LED Kapalı';
+            document.getElementById('statusText').innerText = val > 0 ? `LED on (PWM: ${val})` : 'LED off';
             document.getElementById('ledIcon').style.filter = val > 0 ? `drop-shadow(0 0 ${val/30}px #facc15)` : 'none';
           }
         })
         .catch(() => {
-          document.getElementById('statusText').innerText = 'Hata Oluştu!';
+          document.getElementById('statusText').innerText = 'Error!';
         });
     }
   </script>
@@ -111,7 +113,7 @@ void handleRoot() {
   server.send(200, "text/html", html);
 }
 
-// LED Değer Değiştirme Rotaları
+// Sets the LED brightness: GET /setPWM?val=0..1023
 void handleSetPWM() {
   if (server.hasArg("val")) {
     brightness = server.arg("val").toInt();
@@ -119,7 +121,7 @@ void handleSetPWM() {
     analogWrite(LED_PIN, brightness);
     server.send(200, "text/plain", "OK");
   } else {
-    server.send(400, "text/plain", "Eksik parametre");
+    server.send(400, "text/plain", "Missing parameter");
   }
 }
 
@@ -127,13 +129,13 @@ void setup() {
   Serial.begin(115200);
 
   pinMode(LED_PIN, OUTPUT);
-  analogWrite(LED_PIN, 0); // Başlangıçta kapalı
+  analogWrite(LED_PIN, 0); // start with the LED off
 
   WiFi.mode(WIFI_STA);
   WiFi.begin(ssid, password);
 
   Serial.println("\n------------------------------------");
-  Serial.print("Wi-Fi Baglantisi Kuruluyor: ");
+  Serial.print("Connecting to Wi-Fi: ");
   Serial.println(ssid);
 
   while (WiFi.status() != WL_CONNECTED) {
@@ -141,8 +143,8 @@ void setup() {
     Serial.print(".");
   }
 
-  Serial.println("\nWi-Fi Baglandi!");
-  Serial.print("IP Adresiniz: http://");
+  Serial.println("\nWi-Fi connected!");
+  Serial.print("Open: http://");
   Serial.println(WiFi.localIP());
   Serial.println("------------------------------------");
 
@@ -150,7 +152,7 @@ void setup() {
   server.on("/setPWM", handleSetPWM);
 
   server.begin();
-  Serial.println("HTTP Sunucu Baslatildi.");
+  Serial.println("HTTP server started.");
 }
 
 void loop() {
